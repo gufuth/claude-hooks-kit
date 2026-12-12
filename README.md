@@ -26,7 +26,7 @@ Node 18+ for the `.mjs` hooks, Python 3.9+ for `rm_guard.py`. No packages to ins
 node tests/run-tests.mjs
 ```
 
-Runs each guard against sample tool calls and checks the exit code. All 8 checks pass on Windows 11.
+Runs each guard against sample tool calls and checks the exit code. All 16 checks pass on Windows 11. They include regression cases for bypasses an automated security review found: `.env` spelled with a trailing dot, space or `::$DATA` stream; deletes hidden in `$( )`, backticks or `os.remove` one-liners; variable names that differ only in letter case; and an untrusted checkpoint file.
 
 ## Skills
 
@@ -40,6 +40,9 @@ Copy a folder from `skills/` into `~/.claude/skills/`.
 - Guards are a safety net, not a sandbox. Do not rely on them against a determined attacker.
 - `rm_guard.py` is tested on Windows. POSIX paths are handled, with less real-world use.
 - Reading secrets is not blocked by `pretool-guard`. Add `Read(.env)` deny rules in your permissions as well.
+- `pretool-guard` does not resolve Windows 8.3 short names (for example `ENV~1`) or symlinks to a secret file.
+- `rm_guard.py` reads shell text, so a delete built at run time inside a script it cannot see (a program you wrote, a downloaded installer) is not caught.
+- A checkpoint file is shown to the model labeled as untrusted data, but the model still reads it. Do not keep secrets in `.claude/handoff/state.json`.
 
 ## License
 

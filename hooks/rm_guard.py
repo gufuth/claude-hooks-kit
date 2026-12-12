@@ -74,7 +74,10 @@ SAFE_VARS = {
 PREFILTER = re.compile(
     r"(?i)(?<![\w.-])(rm|rmdir|unlink|del|erase|rd|remove-item|ri|shred)(\.exe)?(?![\w-])"
     r"|-delete\b|\brmtree\b|\brmSync\b|\bunlinkSync\b|::Delete\b|\.Delete\(|robocopy\b.*\/(MIR|PURGE)|rsync\b.*--delete"
+    r"|\bos\.(remove|unlink|rmdir|removedirs)\b|\.unlink\(|\bfs\.(rm|rmdir|unlink)\b"
 )
+# a command substitution or process substitution: its body runs as its own command
+SUBSTITUTION = re.compile(r"\$\(([^()]*)\)|`([^`]*)`|[<>]\(([^()]*)\)")
 SEPARATORS = re.compile(r"\s*(?:&&|\|\||;|\||&|\r?\n)\s*")
 LIST_COMMA = re.compile(r"""("[^"]*"|'[^']*')|,""")  # a comma outside quotes
 UNKNOWN = object()
@@ -118,7 +121,17 @@ EXTRA_ROOTS = []
 for _entry in filter(None, os.environ.get("RM_GUARD_EXTRA_ROOTS", "").split(";")):
     _protect = _entry.endswith("*")
     EXTRA_ROOTS.append((os.path.normcase(_entry.rstrip("*")), _protect))
-VARS = {}  # PowerShell/bash variables assigned earlier in the same command
+VARS = {}  # PowerShell/bash variables assigned earlier in the same command, keyed by exact name
+
+
+def lookup_var(name):
+    """Bash names are case-sensitive, PowerShell's are not. Use the exact name; fall back to a
+    case-insensitive match only when exactly one spelling was ever assigned (record_assignment
+    asks when two spellings with different values exist)."""
+    if name in VARS:
+        return VARS[name]
+    matches = [v for k, v in VARS.items() if k.lower() == name.lower()]
+    return matches[0] if len(matches) == 1 else None
 
 
 def expand_vars(t):
@@ -126,7 +139,9 @@ def expand_vars(t):
         r"\$env:(\w+)", lambda m: os.environ.get(m.group(1), m.group(0)), t, flags=re.I
     )
     t = re.sub(
-        r"\$\{?([A-Za-z_]\w*)\}?", lambda m: VARS.get(m.group(1).lower(), m.group(0)), t
+        r"\$\{?([A-Za-z_]\w*)\}?",
+        lambda m: lookup_var(m.group(1)) or m.group(0),
+        t,
     )
     return t
 
@@ -145,7 +160,11 @@ def record_assignment(segment):
     value = expand_vars(value.strip("'\""))
     if re.search(r"[$%`(]", value):
         return False
-    VARS[m.group(1).lower()] = value
+    name = m.group(1)
+    for other, other_value in VARS.items():
+        if other != name and other.lower() == name.lower() and other_value != value:
+            raise Ask("two variables whose names differ only in letter case")
+    VARS[name] = value
     return True
 
 
@@ -448,6 +467,9 @@ def decide(data):
     command = (data.get("tool_input") or {}).get("command", "")
     if not PREFILTER.search(command):
         return None
+    for sub in SUBSTITUTION.finditer(command):
+        if PREFILTER.search("".join(g or "" for g in sub.groups())):
+            return "a delete inside a command or process substitution"
     if re.search(
         r"(?i)rmtree|rmSync|unlinkSync|::Delete|\.Delete\(|robocopy|rsync|os\.remove",
         command,

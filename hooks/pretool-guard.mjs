@@ -17,7 +17,8 @@ const ENV_ALLOW = new Set(['.env.example', '.env.sample', '.env.template']);
 const KEY_NAMES = /^(id_rsa|id_dsa|id_ecdsa|id_ed25519)(\.old)?$|\.(pem|key|p12|pfx|ppk)$/i;
 
 function protectedPath(p) {
-  const b = base(p);
+  // Windows ignores trailing dots/spaces and a ":stream" suffix, so ".env.", ".env " and ".env::$DATA" are ".env".
+  const b = base(p).replace(/:.*$/, '').replace(/[. ]+$/, '');
   if (!b) return null;
   if (ENV_ALLOW.has(b)) return null;
   if (b === '.claude.json') return '.claude.json (holds auth and MCP config)';
