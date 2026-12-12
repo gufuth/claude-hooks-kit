@@ -78,7 +78,7 @@ PREFILTER = re.compile(
 )
 # the start of a command substitution, process substitution or PowerShell subexpression.
 # A regex cannot match balanced bodies, so any delete word at or after the first opener asks.
-SUBSTITUTION_OPEN = re.compile(r"\$\(|`|[<>]\(|@\(")
+SUBSTITUTION_OPEN = re.compile(r"\$\(|`|[<>]\(|@\(|\$\{[\s|]")
 SEPARATORS = re.compile(r"\s*(?:&&|\|\||;|\||&|\r?\n)\s*")
 LIST_COMMA = re.compile(r"""("[^"]*"|'[^']*')|,""")  # a comma outside quotes
 UNKNOWN = object()
@@ -125,20 +125,23 @@ for _entry in filter(None, os.environ.get("RM_GUARD_EXTRA_ROOTS", "").split(";")
 VARS = {}  # PowerShell/bash variables assigned earlier in the same command, keyed by exact name
 
 
-CASE_INSENSITIVE = False  # True only while checking a PowerShell command
-
-
 def lookup_var(name):
-    """Bash names are case-sensitive, so bash gets an exact match only and an unknown name stays
-    unexpanded (which makes the path check ask). PowerShell names are not case-sensitive, so
-    PowerShell also falls back to a case-insensitive match when exactly one spelling was assigned
-    (record_assignment asks when two spellings with different values exist)."""
-    if name in VARS:
-        return VARS[name]
-    if not CASE_INSENSITIVE:
-        return None
-    matches = [v for k, v in VARS.items() if k.lower() == name.lower()]
-    return matches[0] if len(matches) == 1 else None
+    """Exact name only. Bash names are case-sensitive and PowerShell's are not; rather than guess
+    which shell a nested command uses, a name that was not assigned with this exact spelling stays
+    unexpanded, which makes the path check ask."""
+    return VARS.get(name)
+
+
+def check_nested(command, cwd, root, shell, depth):
+    """Check a command handed to another shell. That shell starts with its own empty variables, so
+    values recorded in the outer command must not be used to judge it."""
+    saved = dict(VARS)
+    VARS.clear()
+    try:
+        check(command, cwd, root, shell, depth)
+    finally:
+        VARS.clear()
+        VARS.update(saved)
 
 
 def expand_vars(t):
@@ -410,7 +413,7 @@ def check(command, cwd, root, shell, depth=0):
             ):
                 rest = rest[2:]
             if rest:
-                check(" ".join(rest), UNKNOWN, root, "bash", depth + 1)
+                check_nested(" ".join(rest), UNKNOWN, root, "bash", depth + 1)
             continue
         if verb in SHELLS:
             for i, a in enumerate(args[1:], 1):
@@ -425,7 +428,7 @@ def check(command, cwd, root, shell, depth=0):
                             "powershell" if verb in ("powershell", "pwsh") else "bash"
                         )
                     )
-                    check(inner, cwd, root, sub, depth + 1)
+                    check_nested(inner, cwd, root, sub, depth + 1)
                     break
             continue
         if verb == "xargs" and any(verb_of(a) in DELETE_VERBS for a in args[1:]):
@@ -489,8 +492,6 @@ def decide(data):
         return "the session is running from a drive root or home folder"
     cwd = os.path.normcase(os.path.abspath(to_windows(data.get("cwd") or root)))
     shell = "powershell" if data.get("tool_name") == "PowerShell" else "bash"
-    global CASE_INSENSITIVE
-    CASE_INSENSITIVE = shell == "powershell"
     try:
         check(command, cwd, root, shell)
     except Ask as e:

@@ -70,6 +70,14 @@ check('rm_guard asks about a delete after @( )', /ask/i.test(r.out), r.out);
 r = rg('x=/tmp/safe; rm -rf $X/a');
 check('rm_guard (bash) does not expand $X from x', /ask/i.test(r.out), r.out);
 
+// Third review round
+r = rg('echo ${ rm -rf somefolder; }');
+check('rm_guard asks about a delete in a ${ } command substitution', /ask/i.test(r.out), r.out);
+r = rg('echo ${| rm -rf somefolder; }');
+check('rm_guard asks about a delete in a ${| } command substitution', /ask/i.test(r.out), r.out);
+r = rg("D=/tmp/safe; bash -c 'rm -rf $D/a'");
+check('rm_guard does not carry outer variables into a nested shell', /ask/i.test(r.out), r.out);
+
 // session-resilience: restored checkpoint must be labeled as untrusted data
 import fs from 'fs';
 const repo = path.join(tmp, 'kit-test-repo');
