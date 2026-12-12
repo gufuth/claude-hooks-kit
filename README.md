@@ -2,6 +2,8 @@
 
 Small, dependency-free safety hooks and two research skills for [Claude Code](https://code.claude.com). Built and used daily on Windows. Status: draft, v0.1.
 
+This is an independent project. It is not affiliated with or endorsed by Anthropic. "Claude" and "Claude Code" are Anthropic's names, used only to say what the tools work with.
+
 Node 18+ for the `.mjs` hooks, Python 3.9+ for `rm_guard.py`. No packages to install.
 
 ## Hooks
