@@ -58,6 +58,18 @@ check('rm_guard asks about os.remove in a one-liner', /ask/i.test(r.out), r.out)
 r = rg('X=/etc; x=/tmp/safe; rm -rf $X/hosts');
 check('rm_guard asks when two variables differ only in case', /ask/i.test(r.out), r.out);
 
+// Second review round
+r = pg('Edit', { file_path: 'C:.env', old_string: 'a', new_string: 'b' });
+check('pretool-guard blocks drive-relative "C:.env"', r.code === 2, r.out);
+r = pg('Edit', { file_path: 'C:.env::$DATA', old_string: 'a', new_string: 'b' });
+check('pretool-guard blocks drive-relative "C:.env::$DATA"', r.code === 2, r.out);
+r = rg('echo $(echo $(echo x); rm -rf somefolder)');
+check('rm_guard asks about a delete after nested $( )', /ask/i.test(r.out), r.out);
+r = rg('echo @(rm -rf somefolder)');
+check('rm_guard asks about a delete after @( )', /ask/i.test(r.out), r.out);
+r = rg('x=/tmp/safe; rm -rf $X/a');
+check('rm_guard (bash) does not expand $X from x', /ask/i.test(r.out), r.out);
+
 // session-resilience: restored checkpoint must be labeled as untrusted data
 import fs from 'fs';
 const repo = path.join(tmp, 'kit-test-repo');

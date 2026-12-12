@@ -76,8 +76,9 @@ PREFILTER = re.compile(
     r"|-delete\b|\brmtree\b|\brmSync\b|\bunlinkSync\b|::Delete\b|\.Delete\(|robocopy\b.*\/(MIR|PURGE)|rsync\b.*--delete"
     r"|\bos\.(remove|unlink|rmdir|removedirs)\b|\.unlink\(|\bfs\.(rm|rmdir|unlink)\b"
 )
-# a command substitution or process substitution: its body runs as its own command
-SUBSTITUTION = re.compile(r"\$\(([^()]*)\)|`([^`]*)`|[<>]\(([^()]*)\)")
+# the start of a command substitution, process substitution or PowerShell subexpression.
+# A regex cannot match balanced bodies, so any delete word at or after the first opener asks.
+SUBSTITUTION_OPEN = re.compile(r"\$\(|`|[<>]\(|@\(")
 SEPARATORS = re.compile(r"\s*(?:&&|\|\||;|\||&|\r?\n)\s*")
 LIST_COMMA = re.compile(r"""("[^"]*"|'[^']*')|,""")  # a comma outside quotes
 UNKNOWN = object()
@@ -124,12 +125,18 @@ for _entry in filter(None, os.environ.get("RM_GUARD_EXTRA_ROOTS", "").split(";")
 VARS = {}  # PowerShell/bash variables assigned earlier in the same command, keyed by exact name
 
 
+CASE_INSENSITIVE = False  # True only while checking a PowerShell command
+
+
 def lookup_var(name):
-    """Bash names are case-sensitive, PowerShell's are not. Use the exact name; fall back to a
-    case-insensitive match only when exactly one spelling was ever assigned (record_assignment
-    asks when two spellings with different values exist)."""
+    """Bash names are case-sensitive, so bash gets an exact match only and an unknown name stays
+    unexpanded (which makes the path check ask). PowerShell names are not case-sensitive, so
+    PowerShell also falls back to a case-insensitive match when exactly one spelling was assigned
+    (record_assignment asks when two spellings with different values exist)."""
     if name in VARS:
         return VARS[name]
+    if not CASE_INSENSITIVE:
+        return None
     matches = [v for k, v in VARS.items() if k.lower() == name.lower()]
     return matches[0] if len(matches) == 1 else None
 
@@ -467,9 +474,9 @@ def decide(data):
     command = (data.get("tool_input") or {}).get("command", "")
     if not PREFILTER.search(command):
         return None
-    for sub in SUBSTITUTION.finditer(command):
-        if PREFILTER.search("".join(g or "" for g in sub.groups())):
-            return "a delete inside a command or process substitution"
+    opener = SUBSTITUTION_OPEN.search(command)
+    if opener and PREFILTER.search(command[opener.start() :]):
+        return "a delete word at or after a command or process substitution"
     if re.search(
         r"(?i)rmtree|rmSync|unlinkSync|::Delete|\.Delete\(|robocopy|rsync|os\.remove",
         command,
@@ -482,6 +489,8 @@ def decide(data):
         return "the session is running from a drive root or home folder"
     cwd = os.path.normcase(os.path.abspath(to_windows(data.get("cwd") or root)))
     shell = "powershell" if data.get("tool_name") == "PowerShell" else "bash"
+    global CASE_INSENSITIVE
+    CASE_INSENSITIVE = shell == "powershell"
     try:
         check(command, cwd, root, shell)
     except Ask as e:

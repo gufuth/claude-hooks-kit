@@ -26,7 +26,7 @@ Node 18+ for the `.mjs` hooks, Python 3.9+ for `rm_guard.py`. No packages to ins
 node tests/run-tests.mjs
 ```
 
-Runs each guard against sample tool calls and checks the exit code. All 16 checks pass on Windows 11. They include regression cases for bypasses an automated security review found: `.env` spelled with a trailing dot, space or `::$DATA` stream; deletes hidden in `$( )`, backticks or `os.remove` one-liners; variable names that differ only in letter case; and an untrusted checkpoint file.
+Runs each guard against sample tool calls and checks the exit code. All 21 checks pass on Windows 11. They include regression cases for bypasses two automated security reviews found: `.env` spelled with a trailing dot, space, `::$DATA` stream or drive prefix (`C:.env`); deletes hidden in `$( )`, backticks, `@( )` or `os.remove` one-liners; variable names that differ only in letter case; and an untrusted checkpoint file.
 
 ## Skills
 

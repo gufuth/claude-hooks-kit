@@ -18,7 +18,8 @@ const KEY_NAMES = /^(id_rsa|id_dsa|id_ecdsa|id_ed25519)(\.old)?$|\.(pem|key|p12|
 
 function protectedPath(p) {
   // Windows ignores trailing dots/spaces and a ":stream" suffix, so ".env.", ".env " and ".env::$DATA" are ".env".
-  const b = base(p).replace(/:.*$/, '').replace(/[. ]+$/, '');
+  // A drive-relative path like "C:.env" must lose its "C:" first, or the stream strip below would eat the name.
+  const b = base(p).replace(/^[a-z]:/i, '').replace(/:.*$/, '').replace(/[. ]+$/, '');
   if (!b) return null;
   if (ENV_ALLOW.has(b)) return null;
   if (b === '.claude.json') return '.claude.json (holds auth and MCP config)';
