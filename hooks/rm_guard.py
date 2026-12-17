@@ -94,6 +94,10 @@ class Ask(Exception):
 
 def to_windows(path):
     # Git Bash style /c/Users/... -> C:/Users/...; /tmp -> real temp dir
+    if os.name != "nt":
+        # Linux/macOS: /c/... is a real absolute path. Rewriting it to C:/... would make it
+        # relative here, so it would be judged as inside the project and pass silently.
+        return path
     if path == "/tmp" or path.startswith("/tmp/"):
         return tempfile.gettempdir() + path[4:]
     m = re.match(r"^/([a-zA-Z])(/.*)?$", path)

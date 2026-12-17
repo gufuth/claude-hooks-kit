@@ -1,6 +1,6 @@
 # claude-hooks-kit
 
-Small, dependency-free safety hooks and two research skills for [Claude Code](https://code.claude.com). Built and used daily on Windows. Status: draft, v0.1.
+Small, dependency-free safety hooks and two research skills for [Claude Code](https://code.claude.com). Built and used daily on Windows. Status: v0.1.0, first tagged release.
 
 This is an independent project. It is not affiliated with or endorsed by Anthropic. "Claude" and "Claude Code" are Anthropic's names, used only to say what the tools work with.
 
