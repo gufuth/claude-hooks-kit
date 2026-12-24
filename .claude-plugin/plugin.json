@@ -1,0 +1,9 @@
+{
+  "name": "hooks-kit",
+  "version": "0.2.0",
+  "description": "Safety hooks that block secret-file writes and dangerous deletes, keep long tasks through compaction, and guard locked wording, plus two research skills.",
+  "author": { "name": "Ian Luna" },
+  "license": "MIT",
+  "homepage": "https://github.com/gufuth/claude-hooks-kit",
+  "repository": "https://github.com/gufuth/claude-hooks-kit"
+}

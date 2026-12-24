@@ -87,5 +87,25 @@ fs.writeFileSync(path.join(repo, '.claude', 'handoff', 'state.json'), '{"note":"
 r = run('node', [hook('session-resilience.mjs')], { source: 'compact', cwd: repo });
 check('session-resilience labels a checkpoint as untrusted data', /UNTRUSTED DATA/.test(r.out) && /begin checkpoint/.test(r.out), r.out);
 
+// Plugin install: the commands in hooks/hooks.json, run the way Claude Code runs them
+const pluginHooks = JSON.parse(fs.readFileSync(hook('hooks.json'), 'utf8')).hooks;
+const viaPlugin = (script, payload) => {
+  const command = Object.values(pluginHooks).flat().flatMap(g => g.hooks).map(h => h.command).find(c => c.includes(script));
+  const p = spawnSync(command.replaceAll('${CLAUDE_PLUGIN_ROOT}', root.replace(/\\/g, '/')), { shell: true, input: JSON.stringify(payload), encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_PROJECT_DIR: project } });
+  return { code: p.status, out: (p.stdout || '') + (p.stderr || '') };
+};
+r = viaPlugin('rm_guard.py', { tool_name: 'Bash', tool_input: { command: 'rm -rf /c/Users/someone/Documents/x' }, cwd: project });
+check('plugin: rm_guard asks about a delete outside the project', r.code === 0 && /ask/i.test(r.out), r.out);
+r = viaPlugin('rm_guard.py', { tool_name: 'Bash', tool_input: { command: 'ls -la' }, cwd: project });
+check('plugin: rm_guard stays silent on a non-delete', r.code === 0 && r.out === '', r.out);
+r = viaPlugin('pretool-guard.mjs', { tool_name: 'Bash', tool_input: { command: 'echo KEY=1 > .env' }, cwd: project });
+check('plugin: pretool-guard blocks a shell write to .env', r.code === 2, r.out);
+r = viaPlugin('session-resilience.mjs', { source: 'compact', cwd: repo });
+check('plugin: session-resilience replays a checkpoint', r.code === 0 && /UNTRUSTED DATA/.test(r.out), r.out);
+r = viaPlugin('brand-contract-check.mjs', { cwd: repo });
+check('plugin: brand-contract-check is quiet without a contract', r.code === 0 && r.out === '', r.out);
+r = spawnSync(process.execPath, [hook('run-python.mjs'), hook('rm_guard.py')], { input: '{}', encoding: 'utf8', env: { PATH: tmp, Path: tmp } });
+check('plugin: a missing Python is reported, not hidden', r.status === 1 && /rm_guard is NOT checking/.test(r.stderr), r.stderr);
+
 console.log(failed ? `\n${failed} test(s) failed` : '\nall tests passed');
 process.exit(failed ? 1 : 0);

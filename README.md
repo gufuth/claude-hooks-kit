@@ -1,6 +1,6 @@
 # claude-hooks-kit
 
-Small, dependency-free safety hooks and two research skills for [Claude Code](https://code.claude.com). Built and used daily on Windows. Status: v0.1.0, first tagged release.
+Small, dependency-free safety hooks and two research skills for [Claude Code](https://code.claude.com). Built and used daily on Windows. Status: v0.2.0.
 
 This is an independent project. It is not affiliated with or endorsed by Anthropic. "Claude" and "Claude Code" are Anthropic's names, used only to say what the tools work with.
 
@@ -17,6 +17,26 @@ Node 18+ for the `.mjs` hooks, Python 3.9+ for `rm_guard.py`. No packages to ins
 
 ### Install
 
+As a plugin, inside Claude Code:
+
+```
+/plugin marketplace add gufuth/claude-hooks-kit
+/plugin install hooks-kit@claude-hooks-kit
+```
+
+This turns on all four hooks and both skills. Restart Claude Code, then ask it to write to a `.env` file: the write should be blocked.
+
+A plugin cannot do these two things for you:
+
+- Deny rules for reading secrets: copy the `permissions` block from `settings.example.json` into your `~/.claude/settings.json`.
+- The MCP baseline: from a clone of this repo, run `node hooks/session-resilience.mjs --seal` once.
+
+To let deletes through in other work folders, set `RM_GUARD_EXTRA_ROOTS` as in step 4 below.
+
+### Install by hand
+
+Use this if you want only some of the hooks. Pick one way to install: with both, each hook runs twice.
+
 1. Copy `hooks/` somewhere stable, for example `~/.claude/hooks/`.
 2. Merge `settings.example.json` into your `~/.claude/settings.json`, fixing the paths.
 3. Seal the MCP baseline once: `node ~/.claude/hooks/session-resilience.mjs --seal`.
@@ -28,11 +48,11 @@ Node 18+ for the `.mjs` hooks, Python 3.9+ for `rm_guard.py`. No packages to ins
 node tests/run-tests.mjs
 ```
 
-Runs each guard against sample tool calls and checks the exit code. All 24 checks pass on Windows 11. They include regression cases for bypasses three automated security reviews found: `.env` spelled with a trailing dot, space, `::$DATA` stream or drive prefix (`C:.env`); deletes hidden in `$( )`, backticks, `@( )` or `os.remove` one-liners; variable names that differ only in letter case; and an untrusted checkpoint file.
+Runs each guard against sample tool calls and checks the exit code, then runs the plugin's own hook commands the same way. CI runs it on Windows, Linux and macOS. The checks include regression cases for bypasses three automated security reviews found: `.env` spelled with a trailing dot, space, `::$DATA` stream or drive prefix (`C:.env`); deletes hidden in `$( )`, backticks, `@( )` or `os.remove` one-liners; variable names that differ only in letter case; and an untrusted checkpoint file.
 
 ## Skills
 
-Copy a folder from `skills/` into `~/.claude/skills/`.
+The plugin installs both. By hand, copy a folder from `skills/` into `~/.claude/skills/`.
 
 - `evidence-check`: traces a claim, stat or quote to its original source and labels it client-sourced, verified, reported, unverified or rejected.
 - `check-with-the-community`: finds what real owners, builders and people who quit learned before you commit to a tool, product or method.

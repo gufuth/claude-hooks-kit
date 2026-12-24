@@ -1,0 +1,12 @@
+{
+  "name": "claude-hooks-kit",
+  "owner": { "name": "Ian Luna" },
+  "metadata": { "description": "Safety hooks and research skills for Claude Code." },
+  "plugins": [
+    {
+      "name": "hooks-kit",
+      "source": "./",
+      "description": "Safety hooks that block secret-file writes and dangerous deletes, plus two research skills."
+    }
+  ]
+}
