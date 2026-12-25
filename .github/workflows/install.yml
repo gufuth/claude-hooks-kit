@@ -1,0 +1,31 @@
+name: install
+# Installs the plugin the way the README says, on clean machines, then runs the installed copy.
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 9 * * 1"
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g @anthropic-ai/claude-code
+      - run: claude plugin validate .
+      - name: Install from this commit
+        run: |
+          claude plugin marketplace add ./
+          claude plugin install hooks-kit@claude-hooks-kit
+          claude plugin list
+          claude plugin details hooks-kit@claude-hooks-kit
+      - run: node tests/check-installed.mjs
